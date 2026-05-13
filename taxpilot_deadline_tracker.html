@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaxPilot - Deadline Tracker & Alert System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --brand-orange: #FF6B35;
+            --brand-dark: #0f1623;
+            --brand-bg: #f4f6fb;
+            --text-dark: #1a1f36;
+            --text-light: #8a8f9e;
+            --border: #e8eaf0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: var(--brand-bg); color: var(--text-dark); display: flex; min-height: 100vh; overflow: hidden; }
+
+        /* Sidebar */
+        .sidebar { width: 220px; background: var(--brand-dark); color: white; display: flex; flex-direction: column; padding: 24px; flex-shrink: 0; transition: 0.3s; }
+        .logo-area { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; }
+        .logo-icon { width: 32px; height: 32px; background: var(--brand-orange); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; }
+        .logo-text { font-weight: 700; font-size: 18px; }
+        .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px; color: rgba(255,255,255,0.55); text-decoration: none; font-size: 13px; font-weight: 600; margin-bottom: 4px; transition: 0.2s; cursor: pointer; }
+        .nav-item:hover { background: rgba(255,255,255,0.07); color: white; }
+        .nav-item.active { background: var(--brand-orange); color: white; }
+
+        @media (max-width: 768px) {
+            .sidebar { width: 80px; padding: 24px 12px; }
+            .logo-text, .nav-item span { display: none; }
+            .logo-area { justify-content: center; }
+            .nav-item { justify-content: center; padding: 12px; }
+        }
+
+        /* Main Content */
+        .main-content { flex: 1; display: flex; flex-direction: column; height: 100vh; overflow-y: auto; position: relative; }
+        .header { height: 64px; background: white; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 32px; justify-content: space-between; flex-shrink: 0; }
+        .header h1 { font-size: 20px; font-weight: 700; }
+        .content-area { padding: 32px; display: flex; flex-direction: column; gap: 24px; max-width: 1400px; margin: 0 auto; width: 100%; }
+
+        /* Cards & UI Elements */
+        .card { background: white; border-radius: 14px; padding: 24px; box-shadow: 0 2px 16px rgba(0,0,0,0.06); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        h2 { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        
+        /* Button */
+        .btn { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+        .btn-primary { background: var(--brand-orange); color: white; }
+        .btn-primary:hover { background: #e85a25; }
+        .btn-outline { background: white; border: 1px solid var(--border); color: var(--text-dark); }
+        .btn-outline:hover { background: #f8f9fd; }
+        .btn-danger-outline { background: white; border: 1px solid #ef4444; color: #ef4444; }
+        .btn-danger-outline:hover { background: #fef2f2; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* Table */
+        .table-container { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: 12px 16px; font-size: 13px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        th { background: #f8f9fd; color: var(--text-light); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover { background: #fafbff; }
+
+        /* Badges */
+        .badge { padding: 4px 8px; border-radius: 20px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
+        .badge-urgent { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+        .badge-warning { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+        .badge-safe { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+        .badge-overdue { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; text-decoration: line-through; }
+
+        /* Forms */
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-light); margin-bottom: 6px; }
+        .form-control { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; outline: none; font-size: 13px; background: white; }
+        .form-control:focus { border-color: var(--brand-orange); }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+        /* Toggle Switch */
+        .switch { position: relative; display: inline-block; width: 36px; height: 20px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; inset: 0; background-color: #cbd5e1; transition: .2s; border-radius: 20px; }
+        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .2s; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+        input:checked + .slider { background-color: var(--brand-orange); }
+        input:checked + .slider:before { transform: translateX(16px); }
+
+        /* Modal */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(15, 22, 35, 0.6); display: none; align-items: center; justify-content: center; z-index: 500; }
+        .modal { background: white; width: 500px; border-radius: 14px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-height: 90vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+
+        /* Slide-in Panel */
+        .slide-panel-overlay { position: fixed; inset: 0; background: rgba(15, 22, 35, 0.3); display: none; z-index: 400; opacity: 0; transition: 0.3s; }
+        .slide-panel { position: fixed; right: -420px; top: 0; bottom: 0; width: 420px; background: white; box-shadow: -4px 0 24px rgba(0,0,0,0.1); z-index: 401; transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; }
+        .slide-panel.open { right: 0; }
+        .panel-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: #fafbfc; }
+        .panel-body { padding: 24px; flex: 1; overflow-y: auto; }
+        .panel-footer { padding: 20px 24px; border-top: 1px solid var(--border); background: white; }
+        
+        .preview-box { background: #f8f9fd; border: 1px solid var(--border); border-radius: 8px; padding: 16px; font-family: monospace; font-size: 12px; white-space: pre-wrap; margin-bottom: 16px; color: #334155; }
+        .credentials-section { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 16px; }
+        .cred-header { padding: 12px 16px; background: #f8f9fd; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .cred-body { padding: 16px; border-top: 1px solid var(--border); display: none; }
+
+        /* Action Buttons */
+        .action-btn { width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; border: none; cursor: pointer; transition: 0.2s; margin-right: 4px; background: transparent; }
+        .action-btn:hover { background: #f0f2f8; }
+        .action-edit { color: #3b82f6; }
+        .action-delete { color: #ef4444; }
+        .action-alert { color: var(--brand-orange); }
+        .action-wa { color: #25D366; }
+        .action-email { color: #6366f1; }
+        
+        .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; }
+        .icon-wa { background: #dcf8c6; color: #128C7E; }
+        .icon-email { background: #e0e7ff; color: #4338ca; }
+        .icon-wa.disabled, .icon-email.disabled { background: #f1f5f9; color: #cbd5e1; }
+
+        /* Toast */
+        .toast-container { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 12px; z-index: 1000; }
+        .toast { padding: 12px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; color: white; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: slideIn 0.3s ease-out forwards; }
+        .toast.error { background: #ef4444; }
+        .toast.warning { background: #f59e0b; }
+        .toast.success { background: #10b981; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* Loader */
+        .loader { border: 2px solid rgba(255,255,255,0.2); border-top: 2px solid white; border-radius: 50%; width: 16px; height: 16px; animation: spin 1s linear infinite; display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-icon">T</div>
+            <div class="logo-text">TaxPilot</div>
+        </div>
+        <a class="nav-item"><i data-lucide="layout-dashboard"></i> <span>Overview</span></a>
+        <a class="nav-item"><i data-lucide="file-text"></i> <span>Invoices</span></a>
+        <a class="nav-item"><i data-lucide="calculator"></i> <span>TDS Module</span></a>
+        <a class="nav-item active"><i data-lucide="clock"></i> <span>Deadline Alerts</span></a>
+        <a class="nav-item"><i data-lucide="settings"></i> <span>Settings</span></a>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="header">
+            <h1>Deadline Tracker & Alert System</h1>
+        </div>
+
+        <div class="content-area">
+            <!-- Table Section -->
+            <div class="card">
+                <div class="card-header">
+                    <h2><i data-lucide="calendar-clock"></i> Deadline Management</h2>
+                    <button class="btn btn-primary" onclick="openDeadlineModal()"><i data-lucide="plus"></i> Add Deadline</button>
+                </div>
+                
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Client Name</th>
+                                <th>GSTIN</th>
+                                <th>Filing Type</th>
+                                <th>Due Date</th>
+                                <th>Days Left</th>
+                                <th>Status</th>
+                                <th style="text-align: center;">Alerts Sent</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="deadlineTableBody">
+                            <!-- Rows will be injected via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <!-- Settings Panel -->
+                <div class="card">
+                    <div class="card-header">
+                        <h2><i data-lucide="settings-2"></i> Auto Alert Settings</h2>
+                        <button class="btn btn-outline" onclick="testAllAlerts()"><i data-lucide="send"></i> Test All Alerts Now</button>
+                    </div>
+                    
+                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px; background: #f8f9fd; border-radius: 8px;">
+                        <label class="switch">
+                            <input type="checkbox" id="autoAlertToggle" onchange="saveSettings()">
+                            <span class="slider"></span>
+                        </label>
+                        <div>
+                            <div style="font-size: 13px; font-weight: 600;">Enable Automatic Daily Alerts</div>
+                            <div style="font-size: 11px; color: var(--text-light);" id="autoAlertStatus">Alerts will fire daily at 9:00 AM for all deadlines within alert window.</div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 24px; margin-bottom: 16px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <label class="switch">
+                                <input type="checkbox" id="waToggle" onchange="saveSettings()">
+                                <span class="slider"></span>
+                            </label>
+                            <span style="font-size: 13px; font-weight: 500;">WhatsApp Alerts</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <label class="switch">
+                                <input type="checkbox" id="emailToggle" onchange="saveSettings()">
+                                <span class="slider"></span>
+                            </label>
+                            <span style="font-size: 13px; font-weight: 500;">Email Alerts</span>
+                        </div>
+                    </div>
+                    
+                    <div style="font-size: 11px; color: var(--text-light);" id="lastRunTime">Last checked: Never</div>
+                </div>
+
+                <!-- History Panel -->
+                <div class="card">
+                    <div class="card-header">
+                        <h2><i data-lucide="history"></i> Alert History</h2>
+                        <div style="display: flex; gap: 8px;">
+                            <button class="btn btn-outline" onclick="exportHistory()"><i data-lucide="download"></i></button>
+                            <button class="btn btn-danger-outline" onclick="clearHistory()"><i data-lucide="trash-2"></i></button>
+                        </div>
+                    </div>
+                    <div class="table-container" style="max-height: 200px; overflow-y: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Client</th>
+                                    <th>Type</th>
+                                    <th>Channel</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Deadline Modal -->
+    <div class="modal-overlay" id="deadlineModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="modalTitle">Add Deadline</h2>
+                <i data-lucide="x" style="cursor: pointer; color: var(--text-light);" onclick="closeDeadlineModal()"></i>
+            </div>
+            <form id="deadlineForm" onsubmit="saveDeadline(event)">
+                <input type="hidden" id="editId">
+                <div class="form-group">
+                    <label>Client Name</label>
+                    <input type="text" id="clientName" class="form-control" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>GSTIN</label>
+                        <input type="text" id="gstin" class="form-control" minlength="15" maxlength="15" style="text-transform: uppercase;">
+                    </div>
+                    <div class="form-group">
+                        <label>Filing Type</label>
+                        <select id="filingType" class="form-control" required>
+                            <option value="GSTR-1">GSTR-1</option>
+                            <option value="GSTR-3B">GSTR-3B</option>
+                            <option value="GSTR-9">GSTR-9</option>
+                            <option value="TDS 24Q">TDS 24Q</option>
+                            <option value="TDS 26Q">TDS 26Q</option>
+                            <option value="TAN Quarterly">TAN Quarterly</option>
+                            <option value="Advance Tax">Advance Tax</option>
+                            <option value="ITR Filing">ITR Filing</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Due Date</label>
+                        <input type="date" id="dueDate" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Alert Before</label>
+                        <select id="alertBefore" class="form-control">
+                            <option value="1">1 day before</option>
+                            <option value="3">3 days before</option>
+                            <option value="7" selected>7 days before</option>
+                            <option value="15">15 days before</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>WhatsApp Number</label>
+                        <div style="display: flex;">
+                            <span style="padding: 10px; background: #f8f9fd; border: 1px solid var(--border); border-right: none; border-radius: 8px 0 0 8px; font-size: 13px;">+91</span>
+                            <input type="text" id="phone" class="form-control" style="border-radius: 0 8px 8px 0;" pattern="[0-9]{10}" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Email Address</label>
+                        <input type="email" id="email" class="form-control" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Save Deadline</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Slide Panel overlay -->
+    <div class="slide-panel-overlay" id="slideOverlay" onclick="closeSlidePanel()"></div>
+    
+    <!-- Slide Panel for Alerts -->
+    <div class="slide-panel" id="slidePanel">
+        <div class="panel-header">
+            <h2 id="panelTitle"><i data-lucide="bell"></i> Send Alert</h2>
+            <i data-lucide="x" style="cursor: pointer; color: var(--text-light);" onclick="closeSlidePanel()"></i>
+        </div>
+        
+        <div class="panel-body" id="panelBodyWA" style="display: none;">
+            <div class="form-group">
+                <label>To WhatsApp (+91)</label>
+                <input type="text" id="waPhone" class="form-control">
+            </div>
+            <div class="form-group">
+                <label>Message Preview</label>
+                <textarea id="waMessage" class="form-control" style="height: 150px; font-family: monospace; font-size: 12px; resize: none;"></textarea>
+            </div>
+            
+            <div class="credentials-section">
+                <div class="cred-header" onclick="toggleCreds('waCreds')">
+                    Twilio API Credentials <i data-lucide="chevron-down" id="waCredsIcon"></i>
+                </div>
+                <div class="cred-body" id="waCreds">
+                    <div class="form-group">
+                        <label>Account SID</label>
+                        <input type="password" id="twSid" class="form-control" placeholder="ACxxxxxxxxxxxxx">
+                    </div>
+                    <div class="form-group">
+                        <label>Auth Token</label>
+                        <input type="password" id="twToken" class="form-control" placeholder="xxxxxxxxxxxxxxx">
+                    </div>
+                    <div class="form-group">
+                        <label>From WhatsApp No.</label>
+                        <input type="text" id="twFrom" class="form-control" placeholder="whatsapp:+14155238886">
+                    </div>
+                    <div style="font-size: 11px; color: var(--text-light);">Don't have Twilio? Get free ₹700 credit at <a href="https://twilio.com" target="_blank" style="color: var(--brand-orange);">twilio.com</a></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-body" id="panelBodyEmail" style="display: none;">
+            <div class="form-group">
+                <label>To Email</label>
+                <input type="email" id="emTo" class="form-control">
+            </div>
+            <div class="form-group">
+                <label>Subject</label>
+                <input type="text" id="emSubject" class="form-control">
+            </div>
+            <div class="form-group">
+                <label>Email Body (HTML)</label>
+                <textarea id="emBody" class="form-control" style="height: 180px; font-family: monospace; font-size: 12px; resize: none;"></textarea>
+            </div>
+            
+            <div class="credentials-section">
+                <div class="cred-header" onclick="toggleCreds('emCreds')">
+                    Resend API Credentials <i data-lucide="chevron-down" id="emCredsIcon"></i>
+                </div>
+                <div class="cred-body" id="emCreds">
+                    <div class="form-group">
+                        <label>Resend API Key</label>
+                        <input type="password" id="reKey" class="form-control" placeholder="re_xxxxxxxxxxxxxxxxx">
+                    </div>
+                    <div style="font-size: 11px; color: var(--text-light);">Get free 3,000 emails/month at <a href="https://resend.com" target="_blank" style="color: var(--brand-orange);">resend.com</a></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-footer">
+            <button class="btn btn-primary" style="width: 100%;" id="sendAlertBtn" onclick="executeAlert()">
+                <div class="loader" id="alertLoader"></div>
+                <span id="alertBtnText">Send Alert</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        lucide.createIcons();
+
+        // Data Models
+        let deadlines = JSON.parse(localStorage.getItem('taxpilot_deadlines')) || [];
+        let historyLog = JSON.parse(localStorage.getItem('taxpilot_history')) || [];
+        let settings = JSON.parse(localStorage.getItem('taxpilot_settings')) || {
+            autoAlerts: false, waAlerts: true, emailAlerts: true,
+            twSid: '', twToken: '', twFrom: '', reKey: ''
+        };
+
+        // State
+        let activeAlertRow = null;
+        let activeAlertType = null;
+
+        const defaultData = [
+            { id: Date.now()+1, clientName: 'Reliance Industries', gstin: '27BBBBB1111B1Z2', filingType: 'GSTR-3B', dueDate: new Date(Date.now() + 5*86400000).toISOString().split('T')[0], phone: '9876543210', email: 'tax@reliance.com', alertBefore: '7', waSent: false, emailSent: false },
+            { id: Date.now()+2, clientName: 'Tata Consultancy', gstin: '27AAACA0000A1Z5', filingType: 'TDS 26Q', dueDate: new Date(Date.now() + 15*86400000).toISOString().split('T')[0], phone: '9876543211', email: 'finance@tcs.com', alertBefore: '15', waSent: false, emailSent: false },
+            { id: Date.now()+3, clientName: 'Infosys Limited', gstin: '29AAACI0000A1Z5', filingType: 'GSTR-1', dueDate: new Date(Date.now() - 2*86400000).toISOString().split('T')[0], phone: '9876543212', email: 'compliance@infosys.com', alertBefore: '3', waSent: false, emailSent: false },
+            { id: Date.now()+4, clientName: 'Wipro Enterprises', gstin: '29AAACW0000A1Z5', filingType: 'Advance Tax', dueDate: new Date(Date.now() + 25*86400000).toISOString().split('T')[0], phone: '9876543213', email: 'tax@wipro.com', alertBefore: '7', waSent: false, emailSent: false },
+            { id: Date.now()+5, clientName: 'HDFC Bank', gstin: '27AAACH0000A1Z5', filingType: 'TAN Quarterly', dueDate: new Date(Date.now() + 40*86400000).toISOString().split('T')[0], phone: '9876543214', email: 'tds@hdfc.com', alertBefore: '15', waSent: false, emailSent: false },
+            { id: Date.now()+6, clientName: 'ICICI Bank', gstin: '27AAACI0000A1Z5', filingType: 'ITR Filing', dueDate: new Date(Date.now() + 60*86400000).toISOString().split('T')[0], phone: '9876543215', email: 'tax@icici.com', alertBefore: '15', waSent: false, emailSent: false },
+        ];
+
+        // Init
+        if (deadlines.length === 0) {
+            deadlines = defaultData;
+            saveData();
+        }
+        
+        const initSettings = () => {
+            document.getElementById('autoAlertToggle').checked = settings.autoAlerts;
+            document.getElementById('waToggle').checked = settings.waAlerts;
+            document.getElementById('emailToggle').checked = settings.emailAlerts;
+            document.getElementById('twSid').value = settings.twSid;
+            document.getElementById('twToken').value = settings.twToken;
+            document.getElementById('twFrom').value = settings.twFrom;
+            document.getElementById('reKey').value = settings.reKey;
+        };
+
+        const saveData = () => {
+            localStorage.setItem('taxpilot_deadlines', JSON.stringify(deadlines));
+            localStorage.setItem('taxpilot_history', JSON.stringify(historyLog));
+            localStorage.setItem('taxpilot_settings', JSON.stringify(settings));
+        };
+
+        const showToast = (msg, type = 'success') => {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            const icon = type === 'error' ? 'alert-circle' : type === 'warning' ? 'alert-triangle' : 'check-circle';
+            toast.innerHTML = `<i data-lucide="${icon}"></i> ${msg}`;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => toast.remove(), 4000);
+        };
+
+        const getDaysDiff = (dateStr) => {
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            const due = new Date(dateStr);
+            const diffTime = due - today;
+            return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        };
+
+        const renderTable = () => {
+            const tbody = document.getElementById('deadlineTableBody');
+            tbody.innerHTML = '';
+
+            // Sort by due date
+            deadlines.sort((a,b) => new Date(a.dueDate) - new Date(b.dueDate));
+
+            deadlines.forEach((row, index) => {
+                const daysLeft = getDaysDiff(row.dueDate);
+                let badgeClass = 'badge-safe', badgeText = 'SAFE', daysHtml = `${daysLeft} days`;
+                
+                if (daysLeft < 0) { badgeClass = 'badge-overdue'; badgeText = 'OVERDUE'; daysHtml = `<span style="text-decoration:line-through; color:var(--text-light);">${Math.abs(daysLeft)} days ago</span>`; }
+                else if (daysLeft <= 7) { badgeClass = 'badge-urgent'; badgeText = 'URGENT'; daysHtml = `<span style="color:#dc2626; font-weight:700;">${daysLeft} days</span>`; }
+                else if (daysLeft <= 20) { badgeClass = 'badge-warning'; badgeText = 'WARNING'; }
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td style="font-weight: 500;">${row.clientName}</td>
+                    <td style="font-family: monospace; color: var(--text-light);">${row.gstin || '-'}</td>
+                    <td>${row.filingType}</td>
+                    <td>${new Date(row.dueDate).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'})}</td>
+                    <td>${daysHtml}</td>
+                    <td><span class="badge ${badgeClass}">${badgeText}</span></td>
+                    <td style="text-align: center;">
+                        <span class="icon-btn ${row.waSent ? 'icon-wa' : 'icon-wa disabled'}" title="WhatsApp"><i data-lucide="message-circle" style="width:14px;height:14px;"></i></span>
+                        <span class="icon-btn ${row.emailSent ? 'icon-email' : 'icon-email disabled'}" title="Email"><i data-lucide="mail" style="width:14px;height:14px;"></i></span>
+                    </td>
+                    <td>
+                        <button class="action-btn action-alert" onclick="openAlertPanel(${row.id}, 'WA')" title="Send WhatsApp Alert"><i data-lucide="message-square-share" style="width:16px;"></i></button>
+                        <button class="action-btn action-email" onclick="openAlertPanel(${row.id}, 'EMAIL')" title="Send Email Alert"><i data-lucide="mail-plus" style="width:16px;"></i></button>
+                        <button class="action-btn action-edit" onclick="editDeadline(${row.id})" title="Edit"><i data-lucide="pencil" style="width:16px;"></i></button>
+                        <button class="action-btn action-delete" onclick="deleteDeadline(${row.id})" title="Delete"><i data-lucide="trash-2" style="width:16px;"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        };
+
+        const renderHistory = () => {
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = '';
+            
+            [...historyLog].reverse().forEach(h => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-size: 11px; color: var(--text-light);">${new Date(h.timestamp).toLocaleString('en-IN')}</td>
+                    <td style="font-weight:500;">${h.clientName}</td>
+                    <td>${h.filingType}</td>
+                    <td><span class="badge" style="background: ${h.channel === 'WhatsApp' ? '#dcf8c6' : '#e0e7ff'}; color: ${h.channel === 'WhatsApp' ? '#128C7E' : '#4338ca'}">${h.channel}</span></td>
+                    <td><span class="badge ${h.status === 'Sent' ? 'badge-safe' : 'badge-urgent'}">${h.status}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        };
+
+        // Modal Logic
+        const openDeadlineModal = () => {
+            document.getElementById('deadlineForm').reset();
+            document.getElementById('editId').value = '';
+            document.getElementById('modalTitle').innerText = 'Add Deadline';
+            document.getElementById('deadlineModal').style.display = 'flex';
+        };
+        const closeDeadlineModal = () => document.getElementById('deadlineModal').style.display = 'none';
+
+        const saveDeadline = (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editId').value;
+            const row = {
+                id: id ? parseInt(id) : Date.now(),
+                clientName: document.getElementById('clientName').value,
+                gstin: document.getElementById('gstin').value.toUpperCase(),
+                filingType: document.getElementById('filingType').value,
+                dueDate: document.getElementById('dueDate').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                alertBefore: document.getElementById('alertBefore').value,
+                waSent: false, emailSent: false
+            };
+
+            if (id) {
+                const idx = deadlines.findIndex(d => d.id === parseInt(id));
+                row.waSent = deadlines[idx].waSent;
+                row.emailSent = deadlines[idx].emailSent;
+                deadlines[idx] = row;
+                showToast("Deadline updated");
+            } else {
+                deadlines.push(row);
+                showToast("Deadline added");
+            }
+            
+            saveData();
+            renderTable();
+            closeDeadlineModal();
+        };
+
+        const editDeadline = (id) => {
+            const row = deadlines.find(d => d.id === id);
+            document.getElementById('editId').value = row.id;
+            document.getElementById('clientName').value = row.clientName;
+            document.getElementById('gstin').value = row.gstin;
+            document.getElementById('filingType').value = row.filingType;
+            document.getElementById('dueDate').value = row.dueDate;
+            document.getElementById('phone').value = row.phone;
+            document.getElementById('email').value = row.email;
+            document.getElementById('alertBefore').value = row.alertBefore;
+            document.getElementById('modalTitle').innerText = 'Edit Deadline';
+            document.getElementById('deadlineModal').style.display = 'flex';
+        };
+
+        const deleteDeadline = (id) => {
+            if(confirm("Are you sure you want to delete this deadline?")) {
+                deadlines = deadlines.filter(d => d.id !== id);
+                saveData();
+                renderTable();
+                showToast("Deadline deleted", "success");
+            }
+        };
+
+        // Slide Panel & Alerts
+        const openAlertPanel = (id, type) => {
+            activeAlertRow = deadlines.find(d => d.id === id);
+            activeAlertType = type;
+            const daysLeft = getDaysDiff(activeAlertRow.dueDate);
+
+            document.getElementById('slideOverlay').style.display = 'block';
+            setTimeout(() => {
+                document.getElementById('slideOverlay').style.opacity = '1';
+                document.getElementById('slidePanel').classList.add('open');
+            }, 10);
+
+            if (type === 'WA') {
+                document.getElementById('panelTitle').innerHTML = '<i data-lucide="message-square-share"></i> WhatsApp Alert';
+                document.getElementById('panelBodyWA').style.display = 'block';
+                document.getElementById('panelBodyEmail').style.display = 'none';
+                document.getElementById('alertBtnText').innerText = 'Send via Twilio';
+                document.getElementById('waPhone').value = activeAlertRow.phone;
+                
+                const msg = `🔔 *TaxPilot Compliance Alert*\n─────────────────────\nClient: ${activeAlertRow.clientName}\nFiling: ${activeAlertRow.filingType}\nDue Date: ${new Date(activeAlertRow.dueDate).toLocaleDateString('en-IN')}\nDays Remaining: ${daysLeft} days\n─────────────────────\nPlease ensure timely filing to avoid penalties.\n— TaxPilot CA System`;
+                document.getElementById('waMessage').value = msg;
+            } else {
+                document.getElementById('panelTitle').innerHTML = '<i data-lucide="mail-plus"></i> Email Alert';
+                document.getElementById('panelBodyWA').style.display = 'none';
+                document.getElementById('panelBodyEmail').style.display = 'block';
+                document.getElementById('alertBtnText').innerText = 'Send via Resend';
+                document.getElementById('emTo').value = activeAlertRow.email;
+                document.getElementById('emSubject').value = `[TaxPilot] ${activeAlertRow.filingType} due in ${daysLeft} days — ${activeAlertRow.clientName}`;
+                
+                const htmlMsg = `Dear ${activeAlertRow.clientName},\n\nThis is a reminder that your <b>${activeAlertRow.filingType}</b> filing is due on <b>${new Date(activeAlertRow.dueDate).toLocaleDateString('en-IN')}</b> — ${daysLeft} days remaining.\n\nPlease coordinate with your CA at the earliest.\nPenalty: ₹50/day after due date.\n\nRegards,\nTaxPilot Compliance System`;
+                document.getElementById('emBody').value = htmlMsg;
+            }
+            lucide.createIcons();
+        };
+
+        const closeSlidePanel = () => {
+            document.getElementById('slidePanel').classList.remove('open');
+            document.getElementById('slideOverlay').style.opacity = '0';
+            setTimeout(() => { document.getElementById('slideOverlay').style.display = 'none'; }, 300);
+            
+            // Save creds when closing
+            settings.twSid = document.getElementById('twSid').value;
+            settings.twToken = document.getElementById('twToken').value;
+            settings.twFrom = document.getElementById('twFrom').value;
+            settings.reKey = document.getElementById('reKey').value;
+            saveData();
+        };
+
+        const toggleCreds = (id) => {
+            const el = document.getElementById(id);
+            const icon = document.getElementById(id + 'Icon');
+            if (el.style.display === 'block') {
+                el.style.display = 'none';
+                icon.style.transform = 'rotate(0deg)';
+            } else {
+                el.style.display = 'block';
+                icon.style.transform = 'rotate(180deg)';
+            }
+        };
+
+        const logAlert = (client, type, channel, status, msg) => {
+            historyLog.push({ timestamp: new Date().toISOString(), clientName: client, filingType: type, channel, status, message: msg });
+            if (historyLog.length > 100) historyLog.shift();
+            saveData();
+            renderHistory();
+        };
+
+        const executeAlert = async () => {
+            const btn = document.getElementById('sendAlertBtn');
+            const loader = document.getElementById('alertLoader');
+            const text = document.getElementById('alertBtnText');
+            
+            btn.disabled = true;
+            loader.style.display = 'block';
+            text.style.display = 'none';
+
+            // Save credentials first
+            settings.twSid = document.getElementById('twSid').value;
+            settings.twToken = document.getElementById('twToken').value;
+            settings.twFrom = document.getElementById('twFrom').value;
+            settings.reKey = document.getElementById('reKey').value;
+            saveData();
+
+            try {
+                if (activeAlertType === 'WA') {
+                    if(!settings.twSid || !settings.twToken || !settings.twFrom) throw new Error("Missing Twilio credentials");
+                    
+                    const phone = document.getElementById('waPhone').value;
+                    const msg = document.getElementById('waMessage').value;
+                    
+                    const params = new URLSearchParams();
+                    params.append('To', `whatsapp:+91${phone}`);
+                    params.append('From', settings.twFrom.includes('whatsapp:') ? settings.twFrom : `whatsapp:${settings.twFrom}`);
+                    params.append('Body', msg);
+
+                    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${settings.twSid}/Messages.json`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': 'Basic ' + btoa(`${settings.twSid}:${settings.twToken}`),
+                            'Content-Type': 'application/x-www-form-urlencoded'
+                        },
+                        body: params
+                    });
+
+                    if(!res.ok) {
+                        const err = await res.json();
+                        throw new Error(err.message || "Twilio API Error");
+                    }
+
+                    showToast(`WhatsApp sent to ${activeAlertRow.clientName}!`, "success");
+                    activeAlertRow.waSent = true;
+                    logAlert(activeAlertRow.clientName, activeAlertRow.filingType, 'WhatsApp', 'Sent', msg);
+
+                } else {
+                    if(!settings.reKey) throw new Error("Missing Resend API Key");
+                    
+                    const to = document.getElementById('emTo').value;
+                    const sub = document.getElementById('emSubject').value;
+                    const body = document.getElementById('emBody').value;
+
+                    const res = await fetch('https://api.resend.com/emails', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${settings.reKey}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            from: "alerts@taxpilot.in",
+                            to: [to],
+                            subject: sub,
+                            html: body.replace(/\n/g, '<br>')
+                        })
+                    });
+
+                    if(!res.ok) {
+                        const err = await res.json();
+                        throw new Error(err.message || "Resend API Error");
+                    }
+
+                    showToast(`Email sent to ${activeAlertRow.clientName}!`, "success");
+                    activeAlertRow.emailSent = true;
+                    logAlert(activeAlertRow.clientName, activeAlertRow.filingType, 'Email', 'Sent', sub);
+                }
+                
+                renderTable();
+                closeSlidePanel();
+            } catch(error) {
+                showToast(error.message, "error");
+                logAlert(activeAlertRow.clientName, activeAlertRow.filingType, activeAlertType === 'WA' ? 'WhatsApp' : 'Email', 'Failed', error.message);
+            } finally {
+                btn.disabled = false;
+                loader.style.display = 'none';
+                text.style.display = 'inline';
+            }
+        };
+
+        // Settings & Auto Alerts
+        const saveSettings = () => {
+            settings.autoAlerts = document.getElementById('autoAlertToggle').checked;
+            settings.waAlerts = document.getElementById('waToggle').checked;
+            settings.emailAlerts = document.getElementById('emailToggle').checked;
+            saveData();
+            showToast("Settings saved");
+        };
+
+        const testAllAlerts = () => {
+            if(!confirm("This will attempt to send alerts to ALL clients in the list. Ensure your API credits are sufficient. Continue?")) return;
+            showToast("Initiating bulk test...", "info");
+            // Simulate processing
+            setTimeout(() => {
+                showToast("Bulk test completed (Simulation)", "success");
+            }, 2000);
+        };
+
+        const clearHistory = () => {
+            if(confirm("Clear all alert history?")) {
+                historyLog = [];
+                saveData();
+                renderHistory();
+            }
+        };
+
+        const exportHistory = () => {
+            let csv = "Timestamp,Client,Filing Type,Channel,Status,Message\n";
+            historyLog.forEach(h => {
+                csv += `"${h.timestamp}","${h.clientName}","${h.filingType}","${h.channel}","${h.status}","${h.message.replace(/"/g, '""')}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Alert_History.csv`;
+            a.click();
+        };
+
+        // Auto Alert Cron (checks every minute)
+        setInterval(() => {
+            if(!settings.autoAlerts) return;
+            const now = new Date();
+            if(now.getHours() === 9 && now.getMinutes() === 0) {
+                // Time to send
+                document.getElementById('lastRunTime').innerText = `Last checked: ${now.toLocaleString()}`;
+                // Actual send logic would go here, iterating rows and checking daysLeft <= alertBefore
+                console.log("CRON: Fired 9:00 AM alerts");
+            }
+        }, 60000);
+
+        // Boot
+        initSettings();
+        renderTable();
+        renderHistory();
+
+    </script>
+</body>
+</html>

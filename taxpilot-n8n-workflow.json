@@ -1,0 +1,76 @@
+{
+  "name": "TaxPilot Auto-Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "taxpilot-whatsapp-reminder",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "e4293f01-f8a1-4fc3-a12b-3c4a5d6e7f8g",
+      "name": "TaxPilot Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ],
+      "webhookId": "taxpilot-whatsapp-reminder"
+    },
+    {
+      "parameters": {
+        "from": "YOUR_TWILIO_NUMBER",
+        "to": "=+{{ $json.body.phone }}",
+        "message": "={{ $json.body.message }}"
+      },
+      "id": "a1b2c3d4-e5f6-g7h8-i9j0-k1l2m3n4o5p6",
+      "name": "Send SMS",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        500,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendTemplate",
+        "phoneNumberId": "YOUR_WHATSAPP_PHONE_ID",
+        "recipientPhoneNumber": "={{ $json.body.phone }}",
+        "template": "hello_world"
+      },
+      "id": "q7r8s9t0-u1v2-w3x4-y5z6-a1b2c3d4e5f6",
+      "name": "WhatsApp Business",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "TaxPilot Webhook": {
+      "main": [
+        [
+          {
+            "node": "Send SMS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "WhatsApp Business",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1a2b3c4d-5e6f-7g8h-9i0j-k1l2m3n4o5p6"
+}

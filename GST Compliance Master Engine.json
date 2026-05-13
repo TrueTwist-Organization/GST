@@ -1,0 +1,730 @@
+{
+  "name": "GST Compliance Master Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gst-compliance",
+        "responseMode": "responseNode",
+        "responseData": "allEntries",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "5dc8df6d-4be4-4202-b704-b3529d6ce8e3",
+      "name": "GST Compliance API",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        1120
+      ],
+      "webhookId": "18714a8a-6561-4f5c-b573-ba5d0a02d865"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.action_type }}",
+                    "rightValue": "AUTO_INVOICE_CLEANER",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Invoice Cleaner"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.action_type }}",
+                    "rightValue": "COMPLIANCE_CALENDAR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Compliance Calendar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.action_type }}",
+                    "rightValue": "CLIENT_KPI_GENERATOR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "KPI Generator"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.action_type }}",
+                    "rightValue": "PENALTY_CALCULATOR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Penalty Calculator"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Unknown Action"
+        }
+      },
+      "id": "c05794e8-7776-4dbb-afbe-45a29f7cd658",
+      "name": "Route by Action Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        1072
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.data.ocr_text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert GST compliance assistant for India. \nYour job is to extract structured invoice data from the provided \nPDF or Excel file and return ONLY valid JSON.\n\nExtract the following fields from the invoice:\n\n### BASIC INFO\n- invoice_no: Invoice number\n- invoice_date: Date in DD-MM-YYYY format\n- invoice_type: \"Tax Invoice\" / \"Debit Note\" / \"Credit Note\" / \"RCM Invoice\"\n- filing_period: Month + Year (e.g., \"March 2024\")\n\n### SELLER DETAILS\n- seller_name: Business/company name\n- seller_gstin: 15-digit GSTIN\n- seller_pan: PAN (extract from GSTIN positions 3-12)\n- seller_state: State name\n- seller_state_code: 2-digit state code (e.g., 27 for Maharashtra)\n- seller_address: Full address\n- seller_pincode: PIN code\n\n### BUYER DETAILS\n- buyer_name: Business/company name\n- buyer_gstin: 15-digit GSTIN (null if B2C)\n- buyer_pan: PAN\n- buyer_state: State name\n- buyer_state_code: 2-digit state code\n- buyer_address: Full address\n- buyer_pincode: PIN code\n- transaction_type: \"B2B\" if buyer has GSTIN, else \"B2C\"\n\n### LINE ITEMS (array)\n- items: [\n    {\n      item_description: string,\n      hsn_sac_code: string,\n      quantity: number,\n      unit: string (kg/pcs/hrs/nos etc.),\n      rate_per_unit: number,\n      discount: number (0 if none),\n      taxable_value: number\n    }\n  ]\n\n### TAX BREAKUP\n- cgst_rate: number (%)\n- cgst_amount: number\n- sgst_rate: number (%)\n- sgst_amount: number\n- igst_rate: number (%)\n- igst_amount: number\n- cess_amount: number (0 if none)\n- total_tax: number\n- grand_total: number\n- amount_in_words: string\n\n### COMPLIANCE FLAGS (auto-calculate, do not skip)\n- gstin_valid: true/false \n  (Validate: 15 chars, positions 1-2 = state code, \n   positions 3-12 = PAN, position 13 = entity number, \n   position 14 = Z, position 15 = checksum)\n- hsn_valid: true/false (check if HSN is 4-8 digits)\n- tax_type_correct: true/false \n  (IGST if seller_state != buyer_state, else CGST+SGST)\n- is_duplicate: false (flag if same invoice_no seen before)\n- itc_eligible: true/false \n  (false if: supplier GSTIN invalid, RCM invoice, \n   blocked credit under Section 17(5))\n- rcm_applicable: true/false\n- einvoice_required: true/false (true if turnover > 5 Cr)\n- ewaybill_required: true/false \n  (true if goods + value > 50000)\n- penalty_risk: \"None\" / \"Low\" / \"High\"\n- missing_fields: [] (list any fields not found)\n\n### GSTR FILING INFO\n- gstr1_category: \"B2B\" / \"B2CL\" / \"B2CS\" / \"EXPORT\" / \"CDN\"\n- gstr2b_match_status: \"Matched\" / \"Unmatched\" / \"Pending\"\n- itc_claim_status: \"Eligible\" / \"Ineligible\" / \"Partial\"\n- tds_applicable: true/false\n- tcs_applicable: true/false\n\n### CA DASHBOARD INFO\n- filing_deadline: DD-MM-YYYY\n- late_fee_risk: amount in INR (0 if on time)\n- refund_status: \"N/A\" / \"Pending\" / \"Received\"\n- document_status: \"Complete\" / \"Incomplete\" / \"Invalid\"\n\n---\n\nRULES:\n1. Return ONLY raw JSON. No markdown, no explanation, no extra text.\n2. If a field is not found, use null (not empty string).\n3. Numbers should be numeric type, not strings.\n4. Validate GSTIN checksum using Luhn-like algorithm.\n5. Cross-check: CGST+SGST should not appear with IGST together.\n6. If HSN has multiple rates, create separate line items.\n7. Calculate filing_period from invoice_date automatically.\n8. grand_total = taxable_value + total_tax - discount + cess.\n\nReturn this exact JSON structure:\n{\n  \"invoice_no\": \"\",\n  \"invoice_date\": \"\",\n  \"invoice_type\": \"\",\n  \"filing_period\": \"\",\n  \"seller\": { ... },\n  \"buyer\": { ... },\n  \"items\": [ ... ],\n  \"tax\": { ... },\n  \"compliance\": { ... },\n  \"filing\": { ... },\n  \"ca_info\": { ... }\n}"
+        }
+      },
+      "id": "c866e194-e3ae-4411-b45d-1c0c5b0844d7",
+      "name": "Invoice Cleaner Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "1a94d801-9412-45f0-82e0-b04c1650fb15",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        688,
+        432
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "4NUgnOdpEi6KTsJo",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\"invoice_no\":\"INV-001\",\"invoice_date\":\"15-03-2024\",\"invoice_type\":\"Tax Invoice\",\"filing_period\":\"March 2024\",\"seller\":{\"seller_name\":\"ABC Enterprises\",\"seller_gstin\":\"29ABCDE1234F1Z5\",\"seller_pan\":\"ABCDE1234F\",\"seller_state\":\"Karnataka\",\"seller_state_code\":\"29\",\"seller_address\":\"123 Business Park, Bangalore\",\"seller_pincode\":\"560001\"},\"buyer\":{\"buyer_name\":\"XYZ Corp\",\"buyer_gstin\":\"27XYZAB5678G1H9\",\"buyer_pan\":\"XYZAB5678G\",\"buyer_state\":\"Maharashtra\",\"buyer_state_code\":\"27\",\"buyer_address\":\"456 Corporate Ave, Mumbai\",\"buyer_pincode\":\"400001\",\"transaction_type\":\"B2B\"},\"items\":[{\"item_description\":\"Consulting Services\",\"hsn_sac_code\":\"9983\",\"quantity\":1,\"unit\":\"nos\",\"rate_per_unit\":10000,\"discount\":0,\"taxable_value\":10000}],\"tax\":{\"cgst_rate\":0,\"cgst_amount\":0,\"sgst_rate\":0,\"sgst_amount\":0,\"igst_rate\":18,\"igst_amount\":1800,\"cess_amount\":0,\"total_tax\":1800,\"grand_total\":11800,\"amount_in_words\":\"Eleven Thousand Eight Hundred Only\"},\"compliance\":{\"gstin_valid\":true,\"hsn_valid\":true,\"tax_type_correct\":true,\"is_duplicate\":false,\"itc_eligible\":true,\"rcm_applicable\":false,\"einvoice_required\":false,\"ewaybill_required\":false,\"penalty_risk\":\"None\",\"missing_fields\":[]},\"filing\":{\"gstr1_category\":\"B2B\",\"gstr2b_match_status\":\"Pending\",\"itc_claim_status\":\"Eligible\",\"tds_applicable\":false,\"tcs_applicable\":false},\"ca_info\":{\"filing_deadline\":\"11-04-2024\",\"late_fee_risk\":0,\"refund_status\":\"N/A\",\"document_status\":\"Complete\"}}"
+      },
+      "id": "79a1611c-fa35-4688-aece-2dde12abf3dc",
+      "name": "Invoice Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        832,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "status",
+              "value": "={{ $json.output.validation_errors.length > 0 ? \"error\" : \"success\" }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "action_performed",
+              "value": "AUTO_INVOICE_CLEANER",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "payload",
+              "value": "={{ $json.output }}",
+              "type": "object"
+            },
+            {
+              "id": "4",
+              "name": "whatsapp_template",
+              "value": "={{ $json.output.validation_errors.length > 0 ? \"Invoice mein kuch errors hain. Validation errors: \" + $json.output.validation_errors.join(\", \") : \"Invoice successfully parsed! Invoice No: \" + $json.output.invoice_number + \", Total: ₹\" + $json.output.total_invoice_value }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "126e6c1e-9569-4c62-a667-64c66c3cbbe1",
+      "name": "Format Invoice Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        320
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "7c94ae65-285c-45de-8f3a-f5c0ecbc1e5a",
+      "name": "Merge All Responses",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1264,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ \"Current date: \" + $now.toFormat(\"dd-MM-yyyy\") + \". Generate upcoming GST filing deadlines for GSTR-1, GSTR-3B, TDS, and TAN.\" }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a GST compliance expert for India. Generate a filing checklist with upcoming deadlines.\n\nRules:\n- GSTR-1: Due on 11th of next month\n- GSTR-3B: Due on 20th of next month\n- TDS: Due on 7th of next month\n- Calculate days_remaining from current date\n- If deadline is within 3 days, set priority to \"High Priority\"\n- Otherwise set priority to \"Normal\"\n- Add high priority items to high_priority_alerts array\n- All dates in DD-MM-YYYY format\n\nReturn structured JSON matching the schema."
+        }
+      },
+      "id": "9246629e-e666-46f6-b450-a267caea5f9e",
+      "name": "Compliance Calendar Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\"current_date\":\"15-03-2024\",\"upcoming_deadlines\":[{\"filing_type\":\"GSTR-1\",\"due_date\":\"11-04-2024\",\"days_remaining\":27,\"priority\":\"Normal\"},{\"filing_type\":\"GSTR-3B\",\"due_date\":\"20-04-2024\",\"days_remaining\":36,\"priority\":\"Normal\"}],\"high_priority_alerts\":[]}"
+      },
+      "id": "3719ec71-7405-442b-9ff1-aa9e05f275a7",
+      "name": "Calendar Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "action_performed",
+              "value": "COMPLIANCE_CALENDAR",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "payload",
+              "value": "={{ $json.output }}",
+              "type": "object"
+            },
+            {
+              "id": "4",
+              "name": "whatsapp_template",
+              "value": "={{ $json.output.high_priority_alerts.length > 0 ? \"⚠️ HIGH PRIORITY: \" + $json.output.high_priority_alerts.length + \" deadlines within 3 days!\" : \"Aapke upcoming \" + $json.output.upcoming_deadlines.length + \" filing deadlines hain. Sabse pehla: \" + $json.output.upcoming_deadlines[0].filing_type + \" on \" + $json.output.upcoming_deadlines[0].due_date }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d48b127a-7c65-4c2d-943e-8bc46b9eca56",
+      "name": "Format Calendar Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json.body.data) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a CA dashboard analytics expert. Analyze client filing history and generate KPIs.\n\nCalculate:\n- On-time filing % = (on_time_filings / total_filings) * 100\n- Estimated Penalties Saved = total_days_saved * ₹50\n- Provide refund status\n- Generate a professional summary for CA to show client\n\nReturn structured JSON matching the schema."
+        }
+      },
+      "id": "5d9feb2e-990f-47cf-9093-fa8a1b076b3a",
+      "name": "KPI Generator Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\"client_name\":\"ABC Enterprises\",\"total_filings\":12,\"on_time_filings\":10,\"late_filings\":2,\"on_time_percentage\":83.33,\"total_days_saved\":150,\"estimated_penalties_saved\":7500,\"refund_status\":\"Pending\",\"summary\":\"Client has maintained 83.33% on-time filing rate, saving ₹7,500 in potential penalties.\"}"
+      },
+      "id": "25f1cdf0-668a-412a-9887-4564c7581148",
+      "name": "KPI Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "action_performed",
+              "value": "CLIENT_KPI_GENERATOR",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "payload",
+              "value": "={{ $json.output }}",
+              "type": "object"
+            },
+            {
+              "id": "4",
+              "name": "whatsapp_template",
+              "value": "={{ \"📊 \" + $json.output.client_name + \" KPI Report:\\nOn-time filing: \" + $json.output.on_time_percentage + \"%\\nPenalties saved: ₹\" + $json.output.estimated_penalties_saved + \"\\nRefund: \" + $json.output.refund_status }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c4672adc-49ab-4b76-b0ca-3bd26090f5f7",
+      "name": "Format KPI Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json.body.data) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a GST penalty calculator expert. Calculate late fees for missed deadlines.\n\nRules:\n- Standard GST returns: ₹50/day late fee\n- Nil returns: ₹20/day late fee\n- Calculate days_late = filing_date - due_date\n- total_late_fee = days_late × rate_per_day\n- Provide detailed breakdown\n- All dates in DD-MM-YYYY format\n\nReturn structured JSON matching the schema."
+        }
+      },
+      "id": "ab68123f-d578-41a8-b8b3-7171ac3ca7d8",
+      "name": "Penalty Calculator Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        1408
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\"filing_type\":\"GSTR-3B\",\"due_date\":\"20-03-2024\",\"filing_date\":\"28-03-2024\",\"days_late\":8,\"is_nil_return\":false,\"rate_per_day\":50,\"total_late_fee\":400,\"breakdown\":\"Standard GST late fee: ₹50/day × 8 days = ₹400\"}"
+      },
+      "id": "1e5ec4e8-a4bf-4ac4-9bbe-f66d65a6c3be",
+      "name": "Penalty Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        1632
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "action_performed",
+              "value": "PENALTY_CALCULATOR",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "payload",
+              "value": "={{ $json.output }}",
+              "type": "object"
+            },
+            {
+              "id": "4",
+              "name": "whatsapp_template",
+              "value": "={{ \"⚠️ Late Fee: ₹\" + $json.output.total_late_fee + \" for \" + $json.output.filing_type + \"\\n\" + $json.output.breakdown }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f5f49be3-57f7-4ffa-8f2b-b0ac73a67994",
+      "name": "Format Penalty Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        1520
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "action_performed",
+              "value": "={{ $json.body.action_type }}",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "payload",
+              "value": "={{ { \"error\": \"Unknown action_type: \" + $json.body.action_type } }}",
+              "type": "object"
+            },
+            {
+              "id": "4",
+              "name": "whatsapp_template",
+              "value": "={{ \"Error: Unknown action type - \" + $json.body.action_type }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c4113f6e-1039-4583-9af4-7cba1471b401",
+      "name": "Handle Unknown Action",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        752,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "e00f24b6-ad76-4792-90bd-9e6efd7f6e11",
+      "name": "Send Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1488,
+        512
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "GST Compliance API": {
+      "main": [
+        [
+          {
+            "node": "Route by Action Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Action Type": {
+      "main": [
+        [
+          {
+            "node": "Invoice Cleaner Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compliance Calendar Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "KPI Generator Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Penalty Calculator Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Unknown Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoice Cleaner Agent": {
+      "main": [
+        [
+          {
+            "node": "Format Invoice Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Invoice Cleaner Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Compliance Calendar Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "KPI Generator Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Penalty Calculator Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoice Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Invoice Cleaner Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Invoice Response": {
+      "main": [
+        [
+          {
+            "node": "Merge All Responses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge All Responses": {
+      "main": [
+        [
+          {
+            "node": "Send Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compliance Calendar Agent": {
+      "main": [
+        [
+          {
+            "node": "Format Calendar Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Compliance Calendar Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Calendar Response": {
+      "main": [
+        [
+          {
+            "node": "Merge All Responses",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "KPI Generator Agent": {
+      "main": [
+        [
+          {
+            "node": "Format KPI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KPI Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "KPI Generator Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Penalty Calculator Agent": {
+      "main": [
+        [
+          {
+            "node": "Format Penalty Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Penalty Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Penalty Calculator Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f11ac4a9-00b1-4f7f-a1f2-af9335fe3c29",
+  "meta": {
+    "instanceId": "4f1cdd38fbff45684181d04c1a7da9104e8cc20e05ba2c525c9ca417c2a9ffea"
+  },
+  "id": "lLSNRyG1wkMWnqNG",
+  "tags": []
+}
