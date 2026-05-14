@@ -734,12 +734,18 @@ const LandingPage = ({ setActivePage, isAuthenticated, scrolled, isMobileMenuOpe
             </FadeIn>
           </div>
         </div>
-        <FadeIn delay={300}>
           <div className="max-w-7xl mx-auto pt-12 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-8">
-            <p className="text-slate-600 font-black text-[10px] uppercase tracking-widest">© 2026 TaxPilot Intelligence Systems Pvt Ltd.</p>
-            <div className="flex gap-8"><button className="text-slate-600 hover:text-[var(--primary)] transition-colors"><Globe size={20} /></button><button className="text-slate-600 hover:text-[var(--primary)] transition-colors"><Globe size={20} /></button><button className="text-slate-600 hover:text-[var(--primary)] transition-colors"><Globe size={20} /></button></div>
+            <div className="flex flex-col items-center md:items-start gap-2">
+              <p className="text-slate-600 font-black text-[10px] uppercase tracking-widest">© 2026 TaxPilot Intelligence Systems Pvt Ltd.</p>
+            </div>
+            <div className="flex flex-col md:flex-row items-center gap-6 text-slate-600 font-black text-[10px] uppercase tracking-widest">
+              <p>Designed By <a href="https://truetwist.in/" target="_blank" rel="noopener noreferrer" className="text-white hover:text-[var(--primary)] transition-colors">TruTwist</a></p>
+              <p>Marketing By <a href="https://369network.com/" target="_blank" rel="noopener noreferrer" className="text-white hover:text-[var(--primary)] transition-colors">369 Network</a></p>
+              <div className="flex gap-6">
+                <button className="text-slate-600 hover:text-[var(--primary)] transition-colors"><Globe size={20} /></button>
+              </div>
+            </div>
           </div>
-        </FadeIn>
       </footer>
       <style dangerouslySetInnerHTML={{ __html: `
         @keyframes flap {
